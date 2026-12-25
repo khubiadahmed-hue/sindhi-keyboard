@@ -13,15 +13,27 @@ class SindhiLayoutsTest {
     }
 
     @Test
-    fun all52SindhiAlphabetsAppearOnSingleScreen() {
-        val rows = SindhiLayouts.getSindhiRows()
-        val charKeys = rows.flatten()
+    fun all52SindhiAlphabetsAreReachableInMbSindhiLayout() {
+        val normalKeys = SindhiLayouts.getSindhiRows(isShifted = false).flatten()
+        val shiftedKeys = SindhiLayouts.getSindhiRows(isShifted = true).flatten()
+        val allReachable = (normalKeys + shiftedKeys)
             .filter { it.type == KeyType.CHARACTER }
-            .map { it.commitText }
+            .flatMap { listOf(it.commitText) + it.longPressOptions }
+            .toSet()
 
         for (letter in SindhiLayouts.SINDHI_52_ALPHABETS) {
-            assertTrue("Missing Sindhi alphabet: $letter", charKeys.contains(letter))
+            assertTrue("Missing Sindhi alphabet in MB Sindhi layout: $letter", allReachable.contains(letter))
         }
+    }
+
+    @Test
+    fun stickersAndEmojisAreConfigured() {
+        assertTrue(SindhiStickers.STICKERS.size >= 12)
+        assertEquals(
+            SindhiStickers.STICKERS.size,
+            SindhiStickers.STICKERS.map { it.id }.toSet().size
+        )
+        assertTrue(SindhiStickers.POPULAR_EMOJIS.size >= 40)
     }
 
     @Test
