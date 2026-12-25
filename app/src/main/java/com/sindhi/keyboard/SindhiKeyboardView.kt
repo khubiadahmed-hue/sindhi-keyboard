@@ -18,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class SindhiKeyboardView(
     context: Context,
@@ -32,17 +34,30 @@ class SindhiKeyboardView(
     private var currentRows: List<List<KeySpec>> = emptyList()
     private var showingStickersPanel = false
     private var stickerTabIndex = 0 // 0 = Sindhi Stickers, 1 = Emojis
+    private var emojiCategoryIndex = 0
+    private var navBarBottomInset = 0
     private val handler = Handler(Looper.getMainLooper())
     private var previewPopup: PopupWindow? = null
     private var longPressPopup: PopupWindow? = null
 
     init {
         orientation = VERTICAL
-        val padH = dp(4)
-        val padV = dp(6)
-        setPadding(padH, padV, padH, dp(8))
         layoutDirection = LAYOUT_DIRECTION_LTR
+        applyPadding()
         applyThemeBackground()
+
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val navInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            if (navInset != navBarBottomInset) {
+                navBarBottomInset = navInset
+                applyPadding()
+            }
+            insets
+        }
+    }
+
+    private fun applyPadding() {
+        setPadding(dp(4), dp(6), dp(4), dp(12) + navBarBottomInset)
     }
 
     fun setKeyboard(rows: List<List<KeySpec>>) {
@@ -71,7 +86,7 @@ class SindhiKeyboardView(
     }
 
     private fun applyThemeBackground() {
-        val bgColor = if (darkTheme) Color.parseColor("#181A20") else Color.parseColor("#E8ECEF")
+        val bgColor = if (darkTheme) Color.parseColor("#181A20") else Color.parseColor("#EFF2F7")
         setBackgroundColor(bgColor)
     }
 
@@ -80,7 +95,7 @@ class SindhiKeyboardView(
         dismissPopups()
         removeAllViews()
 
-        val rowHeight = if (currentRows.size >= 5) dp(45) else dp(50)
+        val rowHeight = if (currentRows.size >= 5) dp(44) else dp(49)
         val keyMargin = dp(2)
         val rowMarginV = dp(3)
 
@@ -109,8 +124,8 @@ class SindhiKeyboardView(
         dismissPopups()
         removeAllViews()
 
-        val tabBg = if (darkTheme) Color.parseColor("#2B303B") else Color.parseColor("#CFD6DE")
-        val activeTabBg = Color.parseColor("#006D5B")
+        val tabBg = if (darkTheme) Color.parseColor("#2B303B") else Color.parseColor("#D8E2F3")
+        val activeTabBg = if (darkTheme) Color.parseColor("#006D5B") else Color.parseColor("#006D5B")
         val textColor = if (darkTheme) Color.parseColor("#F3F4F6") else Color.parseColor("#111827")
 
         val topBar = LinearLayout(context).apply {
@@ -126,7 +141,7 @@ class SindhiKeyboardView(
             gravity = Gravity.CENTER
             textSize = 18f
             setTextColor(textColor)
-            background = createKeyDrawable(tabBg, Color.parseColor("#94A3B8"))
+            background = createKeyDrawable(tabBg, Color.parseColor("#94A3B8"), dp(10).toFloat())
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                 leftMargin = dp(2)
                 rightMargin = dp(2)
@@ -146,7 +161,8 @@ class SindhiKeyboardView(
             setTextColor(if (stickerTabIndex == 0) Color.WHITE else textColor)
             background = createKeyDrawable(
                 if (stickerTabIndex == 0) activeTabBg else tabBg,
-                activeTabBg
+                activeTabBg,
+                dp(10).toFloat()
             )
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2.2f).apply {
                 leftMargin = dp(2)
@@ -161,16 +177,17 @@ class SindhiKeyboardView(
         topBar.addView(btnStickersTab)
 
         val btnEmojiTab = TextView(context).apply {
-            text = "😊 ايموجي"
+            text = "😊 ايموجي (${SindhiStickers.POPULAR_EMOJIS.size})"
             gravity = Gravity.CENTER
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(if (stickerTabIndex == 1) Color.WHITE else textColor)
             background = createKeyDrawable(
                 if (stickerTabIndex == 1) activeTabBg else tabBg,
-                activeTabBg
+                activeTabBg,
+                dp(10).toFloat()
             )
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2.0f).apply {
+            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2.1f).apply {
                 leftMargin = dp(2)
                 rightMargin = dp(2)
             }
@@ -188,7 +205,7 @@ class SindhiKeyboardView(
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor)
-            background = createKeyDrawable(tabBg, Color.parseColor("#94A3B8"))
+            background = createKeyDrawable(tabBg, Color.parseColor("#94A3B8"), dp(10).toFloat())
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                 leftMargin = dp(2)
                 rightMargin = dp(2)
@@ -202,8 +219,43 @@ class SindhiKeyboardView(
 
         addView(topBar)
 
+        if (stickerTabIndex == 1) {
+            val catBar = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                layoutDirection = LAYOUT_DIRECTION_LTR
+                layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)).apply {
+                    bottomMargin = dp(4)
+                }
+            }
+            SindhiStickers.EMOJI_CATEGORIES.forEachIndexed { idx, category ->
+                val isSelected = idx == emojiCategoryIndex
+                val catBtn = TextView(context).apply {
+                    text = category.icon
+                    gravity = Gravity.CENTER
+                    textSize = 17f
+                    background = createKeyDrawable(
+                        if (isSelected) activeTabBg else tabBg,
+                        activeTabBg,
+                        dp(8).toFloat()
+                    )
+                    layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                        leftMargin = dp(2)
+                        rightMargin = dp(2)
+                    }
+                    setOnClickListener {
+                        performHaptic(this)
+                        emojiCategoryIndex = idx
+                        rebuildStickersPanel()
+                    }
+                }
+                catBar.addView(catBtn)
+            }
+            addView(catBar)
+        }
+
+        val scrollHeight = if (stickerTabIndex == 1) dp(165) else dp(200)
         val scrollView = ScrollView(context).apply {
-            layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(175))
+            layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, scrollHeight)
             isVerticalScrollBarEnabled = true
         }
 
@@ -239,7 +291,7 @@ class SindhiKeyboardView(
                         setTextColor(Color.WHITE)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                         typeface = Typeface.DEFAULT_BOLD
-                        background = createKeyDrawable(cardBg, Color.parseColor("#111827"))
+                        background = createKeyDrawable(cardBg, Color.parseColor("#111827"), dp(10).toFloat())
                         layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                             leftMargin = dp(3)
                             rightMargin = dp(3)
@@ -254,8 +306,10 @@ class SindhiKeyboardView(
                 gridContainer.addView(rowLayout)
             }
         } else {
+            val category = SindhiStickers.EMOJI_CATEGORIES.getOrNull(emojiCategoryIndex)
+                ?: SindhiStickers.EMOJI_CATEGORIES.first()
             val cols = 8
-            val chunked = SindhiStickers.POPULAR_EMOJIS.chunked(cols)
+            val chunked = category.emojis.chunked(cols)
             for (rowItems in chunked) {
                 val rowLayout = LinearLayout(context).apply {
                     orientation = HORIZONTAL
@@ -268,15 +322,18 @@ class SindhiKeyboardView(
                         bottomMargin = dp(2)
                     }
                 }
-                for (emoji in rowItems) {
+                for (i in 0 until cols) {
+                    val emoji = rowItems.getOrNull(i)
                     val emojiBtn = TextView(context).apply {
-                        text = emoji
+                        text = emoji ?: ""
                         gravity = Gravity.CENTER
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
                         layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-                        setOnClickListener {
-                            performHaptic(this)
-                            onEmojiSelected(emoji)
+                        if (emoji != null) {
+                            setOnClickListener {
+                                performHaptic(this)
+                                onEmojiSelected(emoji)
+                            }
                         }
                     }
                     rowLayout.addView(emojiBtn)
@@ -292,45 +349,44 @@ class SindhiKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun createKeyButton(key: KeySpec, marginPx: Int): TextView {
         val isActionKey = key.type != KeyType.CHARACTER && key.type != KeyType.SPACE
-        val isEnterKey = key.type == KeyType.ENTER
+        val isPillKey = key.type == KeyType.MODE_SYMBOLS || key.type == KeyType.MODE_ALPHA || key.type == KeyType.ENTER
 
         val normalBg = when {
-            isEnterKey -> Color.parseColor("#006D5B")
-            darkTheme && isActionKey -> Color.parseColor("#2B303B")
-            darkTheme -> Color.parseColor("#383E4C")
-            isActionKey -> Color.parseColor("#CFD6DE")
+            darkTheme && isActionKey -> Color.parseColor("#273244")
+            darkTheme -> Color.parseColor("#353B48")
+            isActionKey -> Color.parseColor("#D8E2F3")
             else -> Color.parseColor("#FFFFFF")
         }
 
         val pressedBg = when {
-            isEnterKey -> Color.parseColor("#005244")
-            darkTheme && isActionKey -> Color.parseColor("#3D4454")
-            darkTheme -> Color.parseColor("#4F5769")
-            isActionKey -> Color.parseColor("#B8C2CC")
+            darkTheme && isActionKey -> Color.parseColor("#3A4861")
+            darkTheme -> Color.parseColor("#4B5365")
+            isActionKey -> Color.parseColor("#C2D0EA")
             else -> Color.parseColor("#DCE3EA")
         }
 
         val textColor = when {
-            isEnterKey -> Color.WHITE
             darkTheme -> Color.parseColor("#F3F4F6")
             else -> Color.parseColor("#111827")
         }
 
         val textSizeSp = when {
             key.type == KeyType.SPACE -> 14f
-            key.type == KeyType.MODE_SYMBOLS || key.type == KeyType.MODE_ALPHA || key.type == KeyType.LANG_SWITCH -> 13f
-            key.type == KeyType.STICKERS -> 16f
+            key.type == KeyType.MODE_SYMBOLS || key.type == KeyType.MODE_ALPHA -> 13f
+            key.type == KeyType.STICKERS || key.type == KeyType.LANG_SWITCH -> 17f
             key.label.length >= 2 && key.type == KeyType.CHARACTER -> 16f
             else -> 18f
         }
+
+        val cornerRadiusPx = if (isPillKey) dp(22).toFloat() else dp(8).toFloat()
 
         val btn = TextView(context).apply {
             text = key.label
             gravity = Gravity.CENTER
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-            typeface = Typeface.DEFAULT_BOLD
-            background = createKeyDrawable(normalBg, pressedBg)
+            typeface = if (key.type == KeyType.SPACE) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
+            background = createKeyDrawable(normalBg, pressedBg, cornerRadiusPx)
             isAllCaps = false
             includeFontPadding = false
             layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight).apply {
@@ -511,15 +567,14 @@ class SindhiKeyboardView(
         dismissLongPressPopup()
     }
 
-    private fun createKeyDrawable(normalColor: Int, pressedColor: Int): StateListDrawable {
-        val radius = dp(7).toFloat()
+    private fun createKeyDrawable(normalColor: Int, pressedColor: Int, radiusPx: Float): StateListDrawable {
         val normal = GradientDrawable().apply {
             setColor(normalColor)
-            cornerRadius = radius
+            cornerRadius = radiusPx
         }
         val pressed = GradientDrawable().apply {
             setColor(pressedColor)
-            cornerRadius = radius
+            cornerRadius = radiusPx
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
